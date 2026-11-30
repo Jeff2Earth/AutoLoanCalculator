@@ -1864,6 +1864,22 @@ function closeKeyboard(el){
    focus" logic and wiping out what was just typed). If this exact
    element regained focus within the guard window, we just let it
    go back out instead of treating it as a fresh, intentional tap. */
+/* Blank-on-focus is NON-destructive: the old value is stashed and
+   put back if the field is left empty (tap-away, stray refocus). */
+function blankForEntry(el){
+  if(isSpuriousRefocus(el)) return;
+  el.dataset.prev=el.value;
+  el.value='';
+}
+
+function restoreIfEmpty(el){
+  if(el.value.trim()==='' && el.dataset.prev){
+    el.value=el.dataset.prev;
+    return true;
+  }
+  return false;
+}
+
 function isSpuriousRefocus(el){
   if(
     el===lastClosedElement &&
@@ -3084,10 +3100,7 @@ function calcAll(){
 
   downInp.addEventListener(
     'focus',
-    function(){
-      if(isSpuriousRefocus(this)) return;
-      this.value='';
-    }
+    function(){ blankForEntry(this); }
   );
 
   downInp.addEventListener(
@@ -3100,6 +3113,7 @@ function calcAll(){
   downInp.addEventListener(
     'blur',
     function(){
+      restoreIfEmpty(this);
       const n=
         parseFloat(
           this.value.replace(/[^0-9.\-]/g,'')
@@ -3114,10 +3128,7 @@ function calcAll(){
 
   aprInp.addEventListener(
     'focus',
-    function(){
-      if(isSpuriousRefocus(this)) return;
-      this.value='';
-    }
+    function(){ blankForEntry(this); }
   );
 
   aprInp.addEventListener(
@@ -3147,6 +3158,7 @@ function calcAll(){
   aprInp.addEventListener(
     'blur',
     function(){
+      restoreIfEmpty(this);
       const n=
         floatingDecimal(this.value);
       const clamped=Math.max(0,Math.min(24,n));
@@ -3159,10 +3171,7 @@ function calcAll(){
 
   termInp.addEventListener(
     'focus',
-    function(){
-      if(isSpuriousRefocus(this)) return;
-      this.value='';
-    }
+    function(){ blankForEntry(this); }
   );
 
   termInp.addEventListener(
@@ -3175,6 +3184,7 @@ function calcAll(){
   termInp.addEventListener(
     'blur',
     function(){
+      restoreIfEmpty(this);
       const n=
         parseFloat(
           this.value.replace(/[^0-9.\-]/g,'')
@@ -3249,13 +3259,7 @@ document.querySelectorAll('.tax-touch')
 
   input.addEventListener(
     'focus',
-    function(){
-
-      if(isSpuriousRefocus(this)) return;
-
-      this.value='';
-
-    }
+    function(){ blankForEntry(this); }
   );
 
 
@@ -3278,6 +3282,8 @@ document.querySelectorAll('.tax-touch')
   input.addEventListener(
     'blur',
     function(){
+
+      if(restoreIfEmpty(this)) calcAll();
 
       const n=
         parseFloat(
