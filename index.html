@@ -167,33 +167,26 @@ html.light .masthead .byline strong{
 
 /* Buttons now live INSIDE the masthead */
 
-.header-actions-left{
-  position:absolute;
-  left:18px;
-  bottom:2px;
-  display:flex;
-  align-items:center;
-  gap:7px;
-}
-
-.header-actions-right{
+.header-actions{
   position:absolute;
   right:18px;
-  bottom:2px;
+  bottom:8px;
   display:flex;
-  align-items:center;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:5px;
 }
 
 .coffee-btn{
   background:var(--panel);
   border:1px solid var(--amber);
   color:var(--amber);
-  border-radius:7px;
+  border-radius:8px;
   cursor:pointer;
-  font-size:9.5px;
+  font-size:11px;
   font-family:var(--sans);
   font-weight:bold;
-  padding:7px 8px;
+  padding:6px 10px;
   white-space:nowrap;
   transition:.15s;
 }
@@ -216,7 +209,7 @@ html.light .masthead .byline strong{
 .clear-btn{
   font-family:var(--mono);
   font-size:12px;
-  padding:7px 22px;
+  padding:7px 12px;
 }
 
 .theme-btn{
@@ -385,6 +378,7 @@ html.light .masthead .byline strong{
   text-align:center;
   padding:6px 0;
   -moz-appearance:textfield;
+  touch-action:manipulation;
 }
 
 .inputrow input[type=number]::-webkit-outer-spin-button,
@@ -632,6 +626,7 @@ html.light .masthead .byline strong{
   text-align:center;
   text-shadow:0 1px 0 rgba(255,255,255,.5);
   font-variant-numeric:tabular-nums;
+  touch-action:manipulation;
 }
 
 /* =========================================================
@@ -962,15 +957,10 @@ footer{
     font-size:12px;
   }
 
-  .header-actions-left{
-    left:8px;
-    bottom:2px;
-    gap:5px;
-  }
-
-  .header-actions-right{
+  .header-actions{
     right:8px;
-    bottom:2px;
+    bottom:6px;
+    gap:5px;
   }
 
   .theme-btn{
@@ -1081,7 +1071,9 @@ footer{
 
   <!-- MOVED INSIDE MASTHEAD -->
 
-  <div class="header-actions-right">
+  <div class="header-actions">
+
+    <div style="display:flex;gap:7px;align-items:center;">
 
     <button class="theme-btn"
             id="themeBtn"
@@ -1094,9 +1086,7 @@ footer{
       Clear
     </button>
 
-  </div>
-
-  <div class="header-actions-left">
+    </div>
 
     <a class="coffee-btn"
        href="https://cash.app/$Jeff2Earth"
@@ -1307,10 +1297,12 @@ footer{
 
       <div class="ruler-lens">
 
-        <span class="lcd-value"
-              id="termA-val">
-          60 mo
-        </span>
+        <input type="text"
+               inputmode="numeric"
+               enterkeyhint="done"
+               class="lcd-value"
+               id="termA-val"
+               value="60 mo">
 
       </div>
 
@@ -1655,10 +1647,12 @@ footer{
 
       <div class="ruler-lens">
 
-        <span class="lcd-value"
-              id="termB-val">
-          60 mo
-        </span>
+        <input type="text"
+               inputmode="numeric"
+               enterkeyhint="done"
+               class="lcd-value"
+               id="termB-val"
+               value="60 mo">
 
       </div>
 
@@ -1850,12 +1844,35 @@ footer{
 
 const $=id=>document.getElementById(id);
 
+let lastClosedElement=null;
+let lastKeyboardCloseTime=0;
+
 function closeKeyboard(el){
+  lastClosedElement=el;
+  lastKeyboardCloseTime=Date.now();
   el.blur();
   setTimeout(()=>{
     const sink=document.getElementById('focusSink');
     if(sink) sink.focus({preventScroll:true});
   }, 60);
+}
+
+/* Guards an input's focus handler against the Android/Chrome race
+   where, shortly after we deliberately close the keyboard on an
+   element, the OS snaps focus right back onto that SAME element
+   (reopening the keyboard and, worse, re-triggering any "clear on
+   focus" logic and wiping out what was just typed). If this exact
+   element regained focus within the guard window, we just let it
+   go back out instead of treating it as a fresh, intentional tap. */
+function isSpuriousRefocus(el){
+  if(
+    el===lastClosedElement &&
+    Date.now()-lastKeyboardCloseTime<500
+  ){
+    el.blur();
+    return true;
+  }
+  return false;
 }
 
 document.addEventListener(
@@ -2721,7 +2738,7 @@ function buildTermRuler({key,trackId,values,tickPx,initial,onChange}){
 function updateTerm(K,v){
   const key=K.toLowerCase();
   state[key].term=v;
-  $('term'+K+'-val').textContent=v+' mo';
+  $('term'+K+'-val').value=v+' mo';
   calcAll();
 }
 
@@ -3067,7 +3084,10 @@ function calcAll(){
 
   downInp.addEventListener(
     'focus',
-    function(){ this.value=''; }
+    function(){
+      if(isSpuriousRefocus(this)) return;
+      this.value='';
+    }
   );
 
   downInp.addEventListener(
@@ -3094,7 +3114,10 @@ function calcAll(){
 
   aprInp.addEventListener(
     'focus',
-    function(){ this.value=''; }
+    function(){
+      if(isSpuriousRefocus(this)) return;
+      this.value='';
+    }
   );
 
   aprInp.addEventListener(
@@ -3128,6 +3151,35 @@ function calcAll(){
         floatingDecimal(this.value);
       const clamped=Math.max(0,Math.min(24,n));
       if(rulers['apr'+K]) rulers['apr'+K].set(clamped,false);
+    }
+  );
+
+
+  const termInp=$('term'+K+'-val');
+
+  termInp.addEventListener(
+    'focus',
+    function(){
+      if(isSpuriousRefocus(this)) return;
+      this.value='';
+    }
+  );
+
+  termInp.addEventListener(
+    'keydown',
+    function(e){
+      if(e.key==='Enter'){ e.preventDefault(); closeKeyboard(this); }
+    }
+  );
+
+  termInp.addEventListener(
+    'blur',
+    function(){
+      const n=
+        parseFloat(
+          this.value.replace(/[^0-9.\-]/g,'')
+        )||0;
+      if(rulers['term'+K]) rulers['term'+K].set(n,false);
     }
   );
 
@@ -3198,6 +3250,8 @@ document.querySelectorAll('.tax-touch')
   input.addEventListener(
     'focus',
     function(){
+
+      if(isSpuriousRefocus(this)) return;
 
       this.value='';
 
@@ -3335,7 +3389,7 @@ function applyStateToDOM(){
           true
         );
       s.term=snappedTerm;
-      $('term'+K+'-val').textContent=
+      $('term'+K+'-val').value=
         snappedTerm+' mo';
     }
 
