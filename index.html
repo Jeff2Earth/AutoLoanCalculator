@@ -2700,9 +2700,10 @@ function buildTermRuler({key,trackId,values,tickPx,initial,onChange}){
     );
   }
 
+  /* Typed/saved values keep their exact whole-month number (e.g. 65);
+     the ruler just parks on the nearest stop. Only dragging snaps. */
   function set(val,silent){
-    const idx=nearestIndex(val);
-    current=values[idx];
+    current=Math.max(1,Math.min(120,Math.round(Number(val)||0)));
     jump(current);
     if(!silent) onChange(current);
     return current;
